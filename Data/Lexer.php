@@ -2,7 +2,8 @@
 
 namespace oTools\Data;
 
-use Iterator;
+use Iterator,
+	oTools\Exception;
 
 /* text lexer based on regex set */
 class Lexer implements Iterator
@@ -56,9 +57,10 @@ class Lexer implements Iterator
 				$this->position += strlen($matches[0]);
 				$this->index++;
 				$this->token = new Token($rule[1], $matches[1] ?? null, $rule[2] ?? null);
-				break;
+				return;
 			}
 		}
+		throw new Exception('Caractère inattendu "%s" à la position %d',$this->data[$this->position],$this->position);
 	}
 
 	public function rewind(): void
