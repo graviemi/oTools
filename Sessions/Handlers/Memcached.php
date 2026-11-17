@@ -36,7 +36,6 @@ class Memcached extends HandlerAbstract
 
 	public function remove()
 	{
-		\PHPFullcalendar\_::debug('memcached remove : %s %s',$this->prefix ?? 'null',$this->id ?? 'null');
 		$this->mc->delete($this->prefix.$this->id);
 	}
 
