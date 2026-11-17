@@ -13,4 +13,9 @@ class Symbol extends Node
 	{
 		return $evaluator->evaluate('symbol',$this->name);
 	}
+
+	public function symbols() : array
+	{
+		return [$this->name];
+	}
 }

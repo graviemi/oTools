@@ -2,7 +2,8 @@
 
 namespace oTools\Expressions;
 
-use oTools\Expressions\Nodes\Node,
+use oTools\Exception,
+	oTools\Expressions\Nodes\Node,
 	oTools\Expressions\Nodes\Operator,
 	oTools\Expressions\Nodes\Value,
 	oTools\Expressions\Nodes\Symbol;
@@ -20,24 +21,27 @@ use oTools\Data\Lexer;
      term     → power     ( ('*'|'/'|'%') power )*
      power    → unary     ( '^' power      )?            // right associative
      unary    → ('!'|'-'|'+') unary | primary
-     primary  → number | symbol | function args ')' | '(' or ')'
+     primary  → number | boolean | symbol | function args ')' | '(' or ')'
      args     → ( or ( ',' or )* )?
 */
 class Parser
 {
+	const SYMBOL = '[a-zA-Z_][a-zA-Z0-9_.]*';
+
 	protected static array $regexp = [
-		['/\G(\s+)/','blank'],
+		['/\G\s+/','blank'],
 		['/\G\(/','opar'],
 		['/\G\)/','cpar'],
 		['/\G,/','comma'],
-		['/\G(<=|>=|\|\||&&)/','operator'],
+		['/\G(!=|<=|>=|\|\||&&)/','operator'],
 		['#\G([<>=+*/&|!^%-])#','operator'],
-		['/\G(\d{4,4}-\d{2,2}-\d{2,2}T\d{2,2}:\d{2,2}:\d{2,2}(?:Z|[+-]\d{2,2}:\d{2,2})?)/','value','date'],
+		['/\Gd(\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})?)?)/','value','date'],
 		['/\G(\d*\.\d+)/','value', 'float'],
 		['/\G(\d+)/','value', 'integer'],
+		['/\G(true|false)\b/i','value','boolean'],
 		['/\G([a-z]+)\(/','function'],
-		['/\G([a-z]+)/','symbol'],
-		['/\G"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"/','string']
+		['/\G('.self::SYMBOL.')/','symbol'],
+		['/\G"([^"\\\\]*(?:\\\\.[^"\\\\]*)*)"/','value','string']
 	]; 
 	protected Lexer $lexer;
 
@@ -52,7 +56,7 @@ class Parser
 		$this->advance();
 		$node = $this->parseOr();
 		if ($this->lexer->valid())
-			throw new \RuntimeException("Jeton inattendu : ".$this->currentValue());
+			throw new Exception('Jeton inattendu : %s',$this->currentValue());
 		return $node;
 	}
 
@@ -88,7 +92,7 @@ class Parser
 	protected function expect(string $token): void
 	{
 		if ($this->currentToken() !== $token)
-			throw new \RuntimeException("Attendu '$token', obtenu '".($this->currentToken() ?? 'EOF')."'");
+			throw new Exception('Attendu "%s", obtenu "%s"',$token,($this->currentToken() ?? 'EOF'));
 		$this->advance();
 	}
 
@@ -123,7 +127,7 @@ class Parser
 	{
 		$left = $this->parseBitOr();
 		if ($this->currentToken() === 'operator'
-			&& in_array($this->currentValue(),['=','<','>','<=','>='],true))
+			&& in_array($this->currentValue(),['=','<','>','<=','>=','!='],true))
 		{
 			$op = $this->currentValue();
 			$this->advance();
@@ -216,7 +220,7 @@ class Parser
 		return $this->parsePrimary();
 	}
 
-	/* primary → number | symbol | function args ')' | '(' or ')' */
+	/* primary → number | boolean | symbol | function args ')' | '(' or ')' */
 	protected function parsePrimary(): Node
 	{
 		$token = $this->currentToken();
@@ -256,6 +260,6 @@ class Parser
 			$this->expect('cpar');
 			return $node;
 		}
-		throw new \RuntimeException("Jeton inattendu : ".($token ?? 'EOF'));
+		throw new Exception('Jeton inattendu : %s',($token ?? 'EOF'));
 	}
 }

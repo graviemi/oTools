@@ -5,14 +5,11 @@ namespace oTools\Expressions\Evaluators;
 use DateTimeInterface,
 	oTools\Exception;
 
-class Calculate implements IEvaluator
+class Calculate extends Evaluator
 {
-	protected array $_operations = [];
-	protected array $_symbolTable = [];
-
 	public function __construct(array $symbolTable)
 	{
-		$this->_symbolTable = $symbolTable;
+		parent::__construct($symbolTable);
 		$this->_operations = [
 			// résolution d'un symbole depuis la table des symboles
 			'symbol' => fn($name) => array_key_exists($name, $this->_symbolTable)
@@ -21,38 +18,40 @@ class Calculate implements IEvaluator
 			// logique
 			'||' => fn($x, $y) => $x || $y,
 			'&&' => fn($x, $y) => $x && $y,
-			'!'  => fn($x) => ! $x,
+			'!' => fn($x) => ! $x,
 			// comparaison
-			'='  => fn($x, $y) => $x == $y,
-			'<'  => fn($x, $y) => $x < $y,
-			'>'  => fn($x, $y) => $x > $y,
+			'=' => fn($x, $y) => $x == $y,
+			'!=' => fn($x, $y) => $x != $y,
+			'<' => fn($x, $y) => $x < $y,
+			'>' => fn($x, $y) => $x > $y,
 			'<=' => fn($x, $y) => $x <= $y,
 			'>=' => fn($x, $y) => $x >= $y,
 			// bit à bit
-			'|'  => fn($x, $y) => $x | $y,
-			'&'  => fn($x, $y) => $x & $y,
+			'|' => fn($x, $y) => $x | $y,
+			'&' => fn($x, $y) => $x & $y,
 			// arithmétique ('+' et '-' sont unaires ou binaires)
-			'+'  => fn(...$a) => count($a) === 1 ? +$a[0] : $a[0] + $a[1],
-			'-'  => fn(...$a) => count($a) === 1 ? -$a[0] : $a[0] - $a[1],
-			'*'  => fn($x, $y) => $x * $y,
-			'/'  => fn($x, $y) => $y == 0
+			'+' => fn(...$a) => count($a) === 1 ? +$a[0] : $a[0] + $a[1],
+			'-' => fn(...$a) => count($a) === 1 ? -$a[0] : $a[0] - $a[1],
+			'*' => fn($x, $y) => $x * $y,
+			'/' => fn($x, $y) => $y == 0
 				? throw new Exception("Division par zéro")
 				: $x / $y,
-			'%'  => fn($x, $y) => $y == 0
+			'%' => fn($x, $y) => $y == 0
 				? throw new Exception("Modulo par zéro")
 				: $x % $y,
-			'^'  => fn($x, $y) => $x ** $y,
+			'^' => fn($x, $y) => $x ** $y,
 			// fonctions
-			'abs'   => fn($x) => abs($x),
-			'sqrt'  => fn($x) => sqrt($x),
+			'abs' => fn($x) => abs($x),
+			'sqrt' => fn($x) => sqrt($x),
 			'floor' => fn($x) => floor($x),
-			'ceil'  => fn($x) => ceil($x),
+			'ceil' => fn($x) => ceil($x),
 			'round' => fn($x, $p = 0) => round($x, (int)$p),
-			'min'   => fn(...$a) => min($a),
-			'max'   => fn(...$a) => max($a),
-			'pow'   => fn($x, $y) => $x ** $y,
+			'min' => fn(...$a) => min($a),
+			'max' => fn(...$a) => max($a),
+			'pow' => fn($x, $y) => $x ** $y,
+			'len' => fn($x) => strlen($x),
 			// timestamp (secondes Unix) d'une date
-			'ts'    => fn($d) => $d instanceof DateTimeInterface
+			'ts' => fn($d) => $d instanceof DateTimeInterface
 				? $d->getTimestamp()
 				: throw new Exception("ts attend un DateTimeInterface"),
 		];

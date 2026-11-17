@@ -19,4 +19,9 @@ class Operator extends Node
 	{
 		return $evaluator->evaluate($this->operator,...array_map(fn($o) => $o->evaluate($evaluator), $this->operands));
 	}
+
+	public function symbols() : array
+	{
+		return array_values(array_unique(array_merge([], ...array_map(fn($o) => $o->symbols(), $this->operands))));
+	}
 }

@@ -2,25 +2,24 @@
 
 namespace oTools\Expressions\Nodes;
 
-use DateTimeImmutable;
+use DateTimeImmutable,
+	DateMalformedStringException,
+	oTools\Exception;
 use oTools\Expressions\Evaluators\IEvaluator;
 
 class Value extends Node
 {
-	protected array $conversions;
-
 	public function __construct(protected string $value, protected string $type)
-	{
-		$this->conversions = [
-			'integer' => fn(string $v) => (int)$v,
-			'float' => fn(string $v) => (float)$v,
-			'date' => fn(string $v) => new DateTimeImmutable($v)
-		];
-	}
+	{}
 
 	protected function _type_integer(string $v)
 	{
 		return (int)$v;
+	}
+
+	protected function _type_boolean(string $v)
+	{
+		return strtolower($v) === 'true';
 	}
 
 	protected function _type_float(string $v)
@@ -30,7 +29,15 @@ class Value extends Node
 
 	protected function _type_date(string $v)
 	{
-		return new DateTimeImmutable($v);
+		// sans ce contrôle, DateTimeImmutable reporte silencieusement (30 février => 2 mars)
+		[$year, $month, $day] = array_map('intval', explode('-', substr($v, 0, 10)));
+		if (! checkdate($month, $day, $year))
+			throw new Exception('Date invalide : %s', $v);
+		try {
+			return new DateTimeImmutable($v);
+		} catch (DateMalformedStringException $e) {
+			throw new Exception('Date invalide : %s', $v);
+		}
 	}
 
 	public function evaluate(IEvaluator $evaluator) : mixed

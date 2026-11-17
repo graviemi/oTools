@@ -4,5 +4,5 @@ namespace oTools\Expressions\Evaluators;
 
 interface IEvaluator
 {
-	public function evaluate(string $operator, mixed ...$values) : mixed;
+	public function evaluate(string|null $operator, mixed ...$values) : mixed;
 }
