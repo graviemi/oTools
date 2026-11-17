@@ -43,6 +43,7 @@ class Parser
 		'upper' => Filters\Upper::class,
 		'trim' => Filters\Trim::class,
 		'dn' => Filters\Dn::class,
+		'header' => Filters\Header::class,
 		'html' => Filters\Html::class,
 		'ldap' => Filters\Ldap::class,
 		'path' => Filters\Path::class,

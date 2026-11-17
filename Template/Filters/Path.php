@@ -2,8 +2,7 @@
 
 namespace oTools\Template\Filters;
 
-use oTools\Exception,
-	oTools\Template\Template;
+use oTools\Template\Template;
 
 /* nom de fichier sans répertoire : refuse "/", "\", l'octet nul, "." et ".." */
 class Path extends EscapeAbstract
@@ -12,7 +11,7 @@ class Path extends EscapeAbstract
 	{
 		$value = Template::string($value);
 		if ($value === '' || $value === '.' || $value === '..' || strpbrk($value, "/\\\0") !== false)
-			throw new Exception('Nom de fichier invalide : "%s"', $value);
+			throw new FilterException('Nom de fichier invalide : "%s"', $value);
 		return $value;
 	}
 }

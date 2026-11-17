@@ -23,7 +23,7 @@ class Date extends FilterAbstract
 			try {
 				$value = new DateTimeImmutable(Template::string($value));
 			} catch (\Exception $e) {
-				throw new Exception('Date invalide : "%s"', Template::string($value));
+				throw new FilterException('Date invalide : "%s"', Template::string($value));
 			}
 		}
 		return $value->format($this->argument);
