@@ -58,7 +58,6 @@ class Cookie implements IdentifierInterface
 
 	public function forget()
 	{
-		\PHPFullcalendar\_::debug('memcached remove : %s %s',($this->isSet())?'set':'pas set',$this->name);
 		if ($this->isSet())
 		{
 			if (! setcookie($this->name,'',time() - 60,$this->path,$this->domain,$this->secure,$this->httponly))
