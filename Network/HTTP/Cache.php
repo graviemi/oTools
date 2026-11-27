@@ -7,6 +7,8 @@ class Cache
 	const CACHEABLE_STATUS = [200, 203, 300, 301, 308, 404, 410];
 	const HEURISTIC_FRACTION = 0.1;
 	const HEURISTIC_MAX_SECONDS = 86400;
+	/** âge à partir duquel un fichier sans entrée valide est considéré comme abandonné */
+	const ORPHAN_AGE = 3600;
 
 	protected string $_directory;
 
@@ -87,7 +89,7 @@ class Cache
 		}
 
 		$key = self::keyFor($method,$url);
-		$metaPath = $this->path($key,'meta');
+		$metaPath = $this->path($key,'meta',true);
 		$bodyPath = $this->path($key,'body');
 
 		if ($response->bodyPath() !== null)
@@ -134,9 +136,81 @@ class Cache
 		self::writeAtomic($metaPath,json_encode($meta,JSON_THROW_ON_ERROR));
 	}
 
-	protected function path(string $key, string $ext) : string
+	/* nettoyage probabiliste : un appel sur $probability nettoie un sous-répertoire tiré au hasard */
+	public function collect(int $probability, int $grace) : void
 	{
-		return sprintf('%s/%s.%s',$this->_directory,$key,$ext);
+		if ($probability < 1)
+			throw new Exception('garbage collection probability must be positive');
+		if (random_int(1,$probability) === 1)
+			$this->purge($grace,sprintf('%02x',random_int(0,255)));
+	}
+
+	/* supprime les entrées périmées d'un sous-répertoire ("3f"), ou de tous si $prefix est null.
+	   Une entrée revalidable (ETag ou Last-Modified) est gardée $grace secondes après son expiration :
+	   un 304 évite alors de retransférer le corps. Les fichiers orphelins (.body sans .meta, .tmp,
+	   .meta illisible) sont supprimés quand ils ont plus de ORPHAN_AGE secondes, pour ne pas
+	   toucher une écriture en cours. */
+	public function purge(int $grace, ?string $prefix = null) : void
+	{
+		if ($grace < 0)
+			throw new Exception('garbage collection grace must not be negative');
+		if ($prefix !== null && preg_match('/\A[0-9a-f]{2}\z/',$prefix) !== 1)
+			throw new Exception('invalid cache prefix "%s"',$prefix);
+		$directories = $prefix === null ? glob($this->_directory.'/[0-9a-f][0-9a-f]',GLOB_ONLYDIR) : [$this->_directory.'/'.$prefix];
+		$now = time();
+		foreach ($directories as $directory)
+		{
+			if (! is_dir($directory) || ($files = @scandir($directory)) === false)
+				continue;
+			foreach ($files as $file)
+			{
+				$path = $directory.'/'.$file;
+				if (! is_file($path))
+					continue;
+				$old = ($mtime = @filemtime($path)) !== false && $mtime < $now - self::ORPHAN_AGE;
+				$extension = pathinfo($file,PATHINFO_EXTENSION);
+				$base = substr($path,0,-strlen($extension) - 1);
+				if ($extension === 'body')
+				{
+					if ($old && ! is_file($base.'.meta'))
+						@unlink($path);
+				}
+				elseif ($extension === 'meta')
+				{
+					$meta = json_decode((string) @file_get_contents($path),true);
+					if (! is_array($meta) || ! isset($meta['expires_at']))
+					{
+						if ($old)
+							self::remove($base);
+						continue;
+					}
+					$revalidable = isset($meta['headers']['etag']) || isset($meta['headers']['last-modified']);
+					if ((int) $meta['expires_at'] + ($revalidable ? $grace : 0) < $now)
+						self::remove($base);
+				}
+				elseif ($old)
+					@unlink($path);
+			}
+		}
+	}
+
+	protected static function remove(string $base) : void
+	{
+		@unlink($base.'.meta');
+		@unlink($base.'.body');
+	}
+
+	/* comme Git : <répertoire>/<2 premiers caractères de la clé>/<reste de la clé>.<ext>,
+	   pour éviter un répertoire unique contenant toutes les entrées */
+	protected function path(string $key, string $ext, bool $create = false) : string
+	{
+		$directory = sprintf('%s/%s',$this->_directory,substr($key,0,2));
+		if ($create && ! is_dir($directory))
+		{
+			if (! @mkdir($directory,0700) && ! is_dir($directory))
+				throw new Exception('cannot create cache directory "%s"',$directory);
+		}
+		return sprintf('%s/%s.%s',$directory,substr($key,2),$ext);
 	}
 
 	public static function keyFor(string $method, string $url) : string
