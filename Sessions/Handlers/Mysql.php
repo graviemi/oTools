@@ -33,7 +33,7 @@ class Mysql extends HandlerAbstract
 	public function save(array &$data)
 	{
 		$this->base->request()
-			->sql(sprintf('INSERT INTO /%s (/id, /data, /time) VALUES (:id, :dt, :tm) ON DUPLICATE KEY UPDATE /data = :dt',$this->table))
+			->sql(sprintf('INSERT INTO /%s (/id, /data, /time) VALUES (:id, :dt, :tm) ON DUPLICATE KEY UPDATE /data = :dt, /time = :tm',$this->table))
 			->sbinds($this->id,serialize($data),time())
 			->exec();
 	}
