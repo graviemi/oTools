@@ -13,11 +13,19 @@ class Session implements ArrayAccess,Countable
 	protected IdentifierInterface $identifier;
 	protected bool $changed = false;
 	protected array $data = [];
+	protected float $gc_probability; // probability (0 to 1) of running garbage collection on session start
 
-	public function __construct(HandlerInterface $handler,IdentifierInterface $identifier)
+	public function __construct(HandlerInterface $handler,IdentifierInterface $identifier,float $gc_probability = 0.01)
 	{
 		$this->handler = $handler;
 		$this->identifier = $identifier;
+		$this->gc_probability = $gc_probability;
+	}
+
+	protected function _gc() : void
+	{
+		if (($this->gc_probability > 0) && (random_int(1,1000000) <= $this->gc_probability * 1000000))
+			$this->handler->gc();
 	}
 
 	public function __destruct()
@@ -55,6 +63,7 @@ class Session implements ArrayAccess,Countable
 	{
 		if (! $this->started())
 		{
+			$this->_gc();
 			$this->handler->open($this->identifier->get());
 			$this->data = $this->handler->load();
 		}
