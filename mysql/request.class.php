@@ -46,7 +46,7 @@ class request
 
 	protected function _parameter(string $str) : string
 	{
-		if (isset($this->symbols[$str]))
+		if (array_key_exists($str,$this->symbols)) // not isset() : a NULL value must be reused too
 			$value = $this->symbols[$str];
 		elseif ($this->index < $this->count)
 			$value = $this->symbols[$str] = $this->values[$this->index++];
