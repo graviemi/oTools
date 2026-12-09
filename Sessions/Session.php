@@ -44,9 +44,19 @@ class Session implements ArrayAccess,Countable
 		$this->data =& $data;
 	}
 
+	/**
+	 * True if the client presents a session identifier AND this session is stored and not
+	 * expired (or has just been modified during this request). Starts the session.
+	 */
 	public function exists() : bool
 	{
-		return $this->identifier->exists();
+		// session created or modified during this request (not yet saved, cookie not yet received)
+		if ($this->started() && $this->changed)
+			return true;
+		if (! $this->identifier->exists())
+			return false;
+		$this->start();
+		return $this->handler->exists();
 	}
 
 	public function started() : bool
@@ -71,7 +81,8 @@ class Session implements ArrayAccess,Countable
 
 	public function destroy() : void
 	{
-		if ($this->exists())
+		// identifier only : an expired session must still forget its cookie
+		if ($this->identifier->exists())
 		{
 			if (! $this->started())
 				$this->start();

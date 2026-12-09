@@ -21,13 +21,25 @@ class Mysql extends HandlerAbstract
 	{
 		if (is_null($this->id))
 			return [];
+		// expired sessions are ignored even if gc() has not removed them yet
 		$result = $this->base->request()
-			->sql(sprintf('SELECT /data FROM /%s WHERE /id = :id',$this->table))
-			->sbinds($this->id)
+			->sql(sprintf('SELECT /data FROM /%s WHERE /id = :id AND /time >= :lim',$this->table))
+			->sbinds($this->id,time() - $this->ttl)
 			->exec();
 		if (count($result) !== 1)
 			return [];
 		return unserialize($result[0]['data']);
+	}
+
+	public function exists() : bool
+	{
+		if (is_null($this->id))
+			return false;
+		$result = $this->base->request()
+			->sql(sprintf('SELECT /id FROM /%s WHERE /id = :id AND /time >= :lim',$this->table))
+			->sbinds($this->id,time() - $this->ttl)
+			->exec();
+		return count($result) === 1;
 	}
 
 	public function save(array &$data)
@@ -41,8 +53,9 @@ class Mysql extends HandlerAbstract
 	public function touch()
 	{
 		$this->base->request()
-			->sql(sprintf('UPDATE /%s SET /time = :tm WHERE /id = :id',$this->table))
-			->sbinds(time(),$this->id)
+			// an expired session must not be revived (its old data would become valid again)
+			->sql(sprintf('UPDATE /%s SET /time = :tm WHERE /id = :id AND /time >= :lim',$this->table))
+			->sbinds(time(),$this->id,time() - $this->ttl)
 			->exec();
 	}
 

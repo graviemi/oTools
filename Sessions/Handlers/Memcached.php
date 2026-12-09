@@ -24,6 +24,12 @@ class Memcached extends HandlerAbstract
 		return $data;
 	}
 
+	public function exists() : bool
+	{
+		// memcached removes expired keys itself
+		return (! is_null($this->id)) && ($this->mc->get($this->prefix.$this->id) !== false);
+	}
+
 	public function save(array &$data)
 	{
 		$this->mc->set($this->prefix.$this->id,$data,$this->ttl);
